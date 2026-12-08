@@ -36,20 +36,6 @@ func TestHostPreventsAdjacentConflict(t *testing.T) {
 	case <- time.After(100*time.Millisecond):
 		t.Fatal("expected philo 2 to get forks after philo 1 released")
 	}
-
-	r3, _ := h.Request(ctx, 3)
-	select {
-	case <- r3:
-	case <- time.After(100*time.Millisecond):
-		t.Fatal("non-adjacent philo 3 should get forks concurrently")
-	}
-
-	h.Release(ctx, 1)
-	select {
-	case <- r2:
-	case <- time.After(100*time.Millisecond):
-		t.Fatal("expected philo 2 to get forks after philo 1 released")
-	}
 }
 
 func TestHostAllowsNonAdjacentConcurrentAccess(t *testing.T) {

@@ -10,19 +10,19 @@ import (
 )
 
 type Philosopher struct {
-	id			  int
-	cfg			  config.Config
-	host		  *host.Host
-	logger	  *event.Logger
+	id        int
+	cfg       config.Config
+	host      *host.Host
+	logger    *event.Logger
 	startTime time.Time
 }
 
 // New creates a Philosopher with 1-based ID
 func New(id int, cfg config.Config, h *host.Host, l *event.Logger, start time.Time) *Philosopher {
 	return &Philosopher{
-		id:	       id,
+		id:        id,
 		cfg:       cfg,
-		host:	     h,
+		host:      h,
 		logger:    l,
 		startTime: start,
 	}
@@ -44,12 +44,12 @@ func (p *Philosopher) Run(ctx context.Context, onDeath context.CancelFunc) {
 		}
 
 		select {
-		case <- ctx.Done():
+		case <-ctx.Done():
 			return
-		case <- deathTimer.C:
+		case <-deathTimer.C:
 			p.die(onDeath)
 			return
-		case <- replyCh:
+		case <-replyCh:
 		}
 
 		waitTime := time.Since(waitStart)
@@ -85,12 +85,12 @@ func (p *Philosopher) waitFor(
 	defer actionTimer.Stop()
 
 	select {
-	case <- ctx.Done():
+	case <-ctx.Done():
 		return false
-	case <- deathTimer.C:
+	case <-deathTimer.C:
 		p.die(onDeath)
 		return false
-	case <- actionTimer.C:
+	case <-actionTimer.C:
 		return true
 	}
 }
@@ -103,16 +103,16 @@ func (p *Philosopher) die(onDeath context.CancelFunc) {
 func (p *Philosopher) sendEvent(evType event.EventType, wait time.Duration) {
 	p.logger.SendEvent(event.Event{
 		Timestamp: time.Since(p.startTime),
-		PhiloID: p.id,
-		Type: evType,
-		WaitTime: wait,
+		PhiloID:   p.id,
+		Type:      evType,
+		WaitTime:  wait,
 	})
 }
 
 func resetTimer(t *time.Timer, d time.Duration) {
 	if !t.Stop() {
 		select {
-		case <- t.C:
+		case <-t.C:
 		default:
 		}
 	}
