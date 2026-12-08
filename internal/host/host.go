@@ -33,16 +33,20 @@ func (h *Host) Run(ctx context.Context) {
 		if h.numPhilos < 2 {
 			return
 		}
+		reserved := make([]bool, h.numPhilos)
 		remaining := make([]Request, 0, len(queue))
+
 		for _, req := range queue {
 			left := req.PhiloID - 1
 			right := req.PhiloID % h.numPhilos
 
-			if !forks[left] && !forks[right] {
+			if !forks[left] && !forks[right] && !reserved[left] && !reserved[right] {
 				forks[left] = true
 				forks[right] = true
 				req.Grant <- struct{}{}
 			} else {
+				reserved[left] = true
+				reserved[right] = true
 				remaining = append(remaining, req)
 			}
 		}

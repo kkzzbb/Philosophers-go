@@ -74,3 +74,33 @@ func TestHostSinglePhilosopherNeverGetsForks(t *testing.T) {
 	case <- time.After(40*time.Millisecond):
 	}
 }
+
+func TestHostPreventsQueueJumping(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	h := New(5)
+	go h.Run(ctx)
+
+	r5, _ := h.Request(ctx, 5)
+	<-r5
+	r2, _ := h.Request(ctx, 2)
+	<-r2
+
+	r4, _ := h.Request(ctx, 4)
+	r3, _ := h.Request(ctx, 3)
+
+	h.Release(ctx, 2)
+	select {
+	case <-r3:
+		t.Fatal("philo 3 jumped the queue ahead of philo 4")
+	case <-time.After(30 * time.Millisecond):
+	}
+
+	h.Release(ctx, 5)
+	select {
+	case <-r4:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("expected philo 4 to get forks after philo 5 released")
+	}
+}
