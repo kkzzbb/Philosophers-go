@@ -7,19 +7,25 @@ A mutex-free Go refactor of the classic Dining Philosophers concurrency problem,
 Instead of protecting shared fork state with mutexes, this implementation uses Go's CSP concurrency model (**Host / Arbitrator Pattern**):
 
 ```text
-  Philosophers (N goroutines)
-     │  ▲             │
-     │  │ Request /   │ Event (log + wait time)
-     │  │ Release     ▼
-     ▼  │          Logger (1 goroutine) ──► stdout + Stats
-  Host (1 goroutine)
-  (exclusively owns forks []bool)
+┌──────────────────────┐    Request / Release    ┌──────────────────────────────┐
+│  Philosophers (×N)   │ ──────────────────────► │  Host / Arbitrator (×1)      │
+│                      │ ◄────────────────────── │  • Owns forks []bool         │
+│  • Per-philo timer   │    Grant pair (reply)   │  • FIFO queue + reservation  │
+└──────────┬───────────┘                         └──────────────────────────────┘
+           │
+           │ Event (events ch)
+           ▼
+┌──────────────────────┐                         ┌──────────────────────────────┐
+│  Logger (×1)         │ ──────────────────────► │  stdout + Runtime Summary    │
+│  • Zero mutexes      │                         │  • Meals, avg/max wait       │
+└──────────────────────┘                         └──────────────────────────────┘
+```
 
 ## Architecture Decisions
 
-- Why Host / Arbitrator
-	Centralizing fork ownership in a single Host goroutine guarantees deadlock freedom (forks are only granted atomically in pairs) and fairness (via a FIFO wait queue) without shared-memory locking.
-	Replaces polling monitor threads with per-philosopher `time.Timer` instances inside `select` loops, combined with `context.WithCancel` for immediate shutdown.
+* **Host / Arbitrator Pattern:** Centralizing fork ownership in a single Host goroutine guarantees deadlock freedom (forks are only granted atomically in pairs) and fairness (via a FIFO wait queue) without shared-memory locking.
+* **Timer-Based Starvation Detection:**	Replaces polling monitor threads with per-philosopher `time.Timer` instances inside `select` loops, combined with `context.WithCancel` for immediate, clean shutdown.
+* **Serialized Logger & Stats:** A dedicated Logger goroutine consumes events over a buffered channel, preventing interleaved stdout and collecting runtime wait/meal metrics without mutexes.
 
 ## Quick Start
 
