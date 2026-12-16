@@ -5,8 +5,10 @@ import (
 	"context"
 	"testing"
 	"time"
+	"go.uber.org/goleak"
 
 	"github.com/kkzzbb/Philosophers-go/internal/config"
+	"github.com/kkzzbb/Philosophers-go/internal/event"
 )
 
 func TestSinglePhilosopherDies(t *testing.T) {
@@ -66,4 +68,60 @@ func TestTightTimerCausesPromptDeath(t *testing.T) {
 	if elapsed > 300*time.Millisecond {
 		t.Errorf("simulation took too long to terminate after death: %v", elapsed)
 	}
+}
+
+func TestSimulationStopsOnContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cfg := config.Config {
+		NumPhilos: 		5,
+		TimeToDie: 		800 * time.Millisecond,
+		TimeToEat: 		200 * time.Millisecond,
+		TimeToSleep:  200 * time.Millisecond,
+		// MealLimit: 0 (unlimited)
+	}
+
+	var buf bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		Run(ctx, cfg, &buf)
+	}()
+
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("simulation Run did not return after context cancellation")
+	}
+	
+}
+
+func TestSimulationStopsOnDeath(t *testing.T) {
+	cfg := config.Config{
+		NumPhilos:		1,
+		TimeToDie:		80 * time.Millisecond,
+		TimeToEat:		50 * time.Millisecond,
+		TimeToSleep:  50 * time.Millisecond,
+	}
+
+	var buf bytes.Buffer
+	done := make(chan event.Stats, 1)
+	go func() {
+		done <- Run(context.Background(), cfg, &buf)
+	}()
+
+	select {
+	case stats := <-done:
+		if !stats.Died {
+			t.Fatal("expected a philosopher to die")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("simulation Run hung after philosopher died")
+	}
+}
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
 }
