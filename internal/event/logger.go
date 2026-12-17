@@ -10,10 +10,10 @@ type EventType string
 
 const (
 	EventTookForks EventType = "has taken forks"
-	EventEating     EventType = "is eating"
-	EventSleeping   EventType = "is sleeping"
-	EventThinking   EventType = "is thinking"
-	EventDied       EventType = "died"
+	EventEating    EventType = "is eating"
+	EventSleeping  EventType = "is sleeping"
+	EventThinking  EventType = "is thinking"
+	EventDied      EventType = "died"
 )
 
 // Event represents a timestamped event in the simulation.
@@ -21,17 +21,17 @@ type Event struct {
 	Timestamp time.Duration
 	PhiloID   int
 	Type      EventType
-	WaitTime	time.Duration
+	WaitTime  time.Duration
 }
 
 // Stats stores simulation metrics, including meals, waiting times, and death info.
 type Stats struct {
-	MealsByPhilo 	map[int]int
-	MaxWait 			time.Duration
-	TotalWait 		time.Duration
-	WaitCount 		int
-	Died 					bool
-	DeadPhiloID 	int
+	MealsByPhilo map[int]int
+	MaxWait      time.Duration
+	TotalWait    time.Duration
+	WaitCount    int
+	Died         bool
+	DeadPhiloID  int
 }
 
 // Average time philosophers waited for forks.
@@ -44,23 +44,23 @@ func (s Stats) AvgWait() time.Duration {
 
 // Logger processes events, writes logs, and collects stats in a single goroutine.
 type Logger struct {
-	out			io.Writer
-	events	chan Event
-	done		chan Stats
+	out    io.Writer
+	events chan Event
+	done   chan Stats
 }
 
 // NewLogger creates a Logger writing to out.
 func NewLogger(out io.Writer, bufferSize int) *Logger {
 	return &Logger{
-		out:		out,
+		out:    out,
 		events: make(chan Event, bufferSize),
-		done:		make(chan Stats, 1),
+		done:   make(chan Stats, 1),
 	}
 }
 
 // Run processes events, prints logs, collects statistics, and stops logging after a death event.
 func (l *Logger) Run() {
-	stats := Stats {
+	stats := Stats{
 		MealsByPhilo: make(map[int]int),
 	}
 	stopped := false
@@ -98,5 +98,5 @@ func (l *Logger) SendEvent(ev Event) {
 // Close stops receiving events, waits for processing to finish, and returns the final stats.
 func (l *Logger) Close() Stats {
 	close(l.events)
-	return <- l.done
+	return <-l.done
 }

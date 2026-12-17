@@ -2,33 +2,33 @@ package host
 
 import "context"
 
-// Request represents a philosopher asking the Host for both adjacent forks. 
+// Request represents a philosopher asking the Host for both adjacent forks.
 type Request struct {
-	PhiloID	int
-	Grant		chan struct{}
-	enqueued	chan struct{}
+	PhiloID  int
+	Grant    chan struct{}
+	enqueued chan struct{}
 }
 
 // releaseRequest represents a philosopher's request to return its fork.
 // The Host closes done after releasing the forks and re-evaluating queued requests.
 type releaseRequest struct {
-	PhiloID	int
-	done		chan struct{}
+	PhiloID int
+	done    chan struct{}
 }
 
 // Host owns the state of all forks inside a single goroutine.
 type Host struct {
-	numPhilos	int
-	reqCh			chan Request
-	relCh			chan releaseRequest
+	numPhilos int
+	reqCh     chan Request
+	relCh     chan releaseRequest
 }
 
 // New creates a Host for n philosophers.
 func New(numPhilos int) *Host {
 	return &Host{
-		numPhilos: 	numPhilos,
-		reqCh:		 	make(chan Request, numPhilos),
-		relCh:			make(chan releaseRequest, numPhilos),
+		numPhilos: numPhilos,
+		reqCh:     make(chan Request, numPhilos),
+		relCh:     make(chan releaseRequest, numPhilos),
 	}
 }
 
@@ -63,7 +63,7 @@ func (h *Host) Run(ctx context.Context) {
 
 	for {
 		select {
-		case <- ctx.Done():
+		case <-ctx.Done():
 			return
 		case req := <-h.reqCh:
 			queue = append(queue, req)
@@ -86,14 +86,14 @@ func (h *Host) Request(ctx context.Context, philoID int) (<-chan struct{}, bool)
 	enqueued := make(chan struct{})
 
 	req := Request{
-		PhiloID: philoID,
-		Grant: grant,
+		PhiloID:  philoID,
+		Grant:    grant,
 		enqueued: enqueued,
 	}
 
 	select {
 	case h.reqCh <- req:
-	case <- ctx.Done():
+	case <-ctx.Done():
 		return nil, false
 	}
 
@@ -111,10 +111,10 @@ func (h *Host) Release(ctx context.Context, philoID int) {
 
 	select {
 	case h.relCh <- releaseRequest{
-		PhiloID:	philoID,
-		done:			done,
+		PhiloID: philoID,
+		done:    done,
 	}:
-	case <- ctx.Done():
+	case <-ctx.Done():
 		return
 	}
 
