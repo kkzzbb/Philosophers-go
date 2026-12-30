@@ -3,6 +3,7 @@ package simulation
 import (
 	"bytes"
 	"context"
+	"io"
 	"testing"
 	"time"
 	"go.uber.org/goleak"
@@ -46,6 +47,36 @@ func TestAllPhilosophersReachMealQuotaWithoutDeath(t *testing.T) {
 		if stats.MealsByPhilo[id] < cfg.MaxMeals {
 			t.Errorf("philo %d ate %d meals, want at least %d", id, stats.MealsByPhilo[id], cfg.MaxMeals)
 		}
+	}
+}
+
+// Uses the README example. Starvation depended on goroutine start order,
+// so a single run could pass by luck; many runs make a regression visible.
+func TestReadmeExampleNeverStarves(t *testing.T) {
+	cfg := config.Config{
+		NumPhilos:   5,
+		TimeToDie:   800 * time.Millisecond,
+		TimeToEat:   200 * time.Millisecond,
+		TimeToSleep: 200 * time.Millisecond,
+		MaxMeals:    3,
+	}
+
+	const runs = 20
+	results := make(chan event.Stats, runs)
+	for i := 0; i < runs; i++ {
+		go func() {
+			results <- Run(context.Background(), cfg, io.Discard)
+		}()
+	}
+
+	deaths := 0
+	for i := 0; i < runs; i++ {
+		if stats := <-results; stats.Died {
+			deaths++
+		}
+	}
+	if deaths > 0 {
+		t.Errorf("a philosopher starved in %d of %d runs", deaths, runs)
 	}
 }
 

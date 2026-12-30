@@ -9,6 +9,9 @@ import (
 	"github.com/kkzzbb/Philosophers-go/internal/host"
 )
 
+// maxStartDelay caps how long even-numbered philosophers wait before their first request.
+const maxStartDelay = 5 * time.Millisecond
+
 type Philosopher struct {
 	id        int
 	cfg       config.Config
@@ -32,6 +35,12 @@ func New(id int, cfg config.Config, h *host.Host, l *event.Logger, start time.Ti
 func (p *Philosopher) Run(ctx context.Context, onDeath context.CancelFunc) {
 	deathTimer := time.NewTimer(p.cfg.TimeToDie)
 	defer deathTimer.Stop()
+
+	// If everyone asks at once, FIFO reservations can chain around the table and
+	// make philosophers eat one by one. Letting odd IDs go first avoids that.
+	if p.id%2 == 0 && !p.waitFor(ctx, startDelay(p.cfg.TimeToEat), deathTimer, onDeath) {
+		return
+	}
 
 	meals := 0
 	for {
@@ -75,6 +84,11 @@ func (p *Philosopher) Run(ctx context.Context, onDeath context.CancelFunc) {
 			return
 		}
 	}
+}
+
+// startDelay is short compared to a meal, so it barely affects the death timer.
+func startDelay(timeToEat time.Duration) time.Duration {
+	return min(timeToEat/10, maxStartDelay)
 }
 
 func (p *Philosopher) waitFor(

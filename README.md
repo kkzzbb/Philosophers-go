@@ -23,9 +23,14 @@ Instead of protecting shared fork state with mutexes, this implementation uses G
 
 ## Architecture Decisions
 
-* **Host / Arbitrator Pattern:** Centralizing fork ownership in a single Host goroutine guarantees deadlock freedom (forks are only granted atomically in pairs) and fairness (via a FIFO wait queue) without shared-memory locking.
+* **Host / Arbitrator Pattern:** Centralizing fork ownership in a single Host goroutine guarantees deadlock freedom (forks are only granted atomically in pairs) and prevents queue jumping (via a FIFO wait queue with fork reservation) without shared-memory locking.
+* **Staggered Start:** Even-numbered philosophers wait briefly (up to 5ms) before their first request. If everyone asks at once, reservations can chain around the table and make philosophers eat one at a time, which could starve someone even with safe timings.
 * **Timer-Based Starvation Detection:**	Replaces polling monitor threads with per-philosopher `time.Timer` instances inside `select` loops, combined with `context.WithCancel` for immediate, clean shutdown.
 * **Serialized Logger & Stats:** A dedicated Logger goroutine consumes events over a buffered channel, preventing interleaved stdout and collecting runtime wait/meal metrics without mutexes.
+
+## Limitations
+
+FIFO order prevents queue jumping, but it does not guarantee a maximum waiting time. When `-die` leaves only about 10ms of slack (for example `-n 4 -die 410ms -eat 200ms -sleep 200ms`), small scheduling delays can still cause a death.
 
 ## Quick Start
 
